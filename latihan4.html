@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Mengurutkan Kata</title>
+    <style>
+        /* CSS untuk Styling */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #90EE90; /* Hijau Muda (Latara Belakang) */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: #006400; /* Hijau Tua (Skin Aplikasi) */
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            width: 80%;
+            max-width: 600px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .word-list {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            min-height: 50px; /* Agar terlihat jelas */
+            border: 1px dashed rgba(255, 255, 255, 0.5);
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        .word {
+            background-color: #3CB371; /* Warna tombol kata */
+            color: white;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: grab;
+            user-select: none;
+            font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            transition: transform 0.1s;
+        }
+
+        .word:active {
+            cursor: grabbing;
+        }
+
+        /* Text Area (Drop Zone) */
+        .drop-zone {
+            width: 100%;
+            min-height: 2cm; /* Tinggi sekitar 2cm */
+            border: 3px solid #ADFF2F;
+            background-color: #E0FFE0; /* Background area teks */
+            border-radius: 5px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            padding: 5px;
+            gap: 5px;
+            margin-bottom: 20px;
+        }
+
+        .drop-zone .word {
+            /* Gaya kata yang sudah di drop */
+            background-color: #2E8B57; 
+            box-shadow: none;
+        }
+        
+        button {
+            background-color: #ADFF2F; /* Hijau Terang */
+            color: #006400; /* Hijau Tua */
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #9ACD32;
+        }
+
+        #feedback {
+            margin-top: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+            text-align: center;
+            min-height: 30px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Drag & Drop: Susun Kata</h1>
+        <p>Susunlah kata-kata di bawah ini ke dalam area di bawahnya untuk membentuk kalimat yang benar.</p>
+
+        <div id="word-list" class="word-list">
+            </div>
+        
+        <div id="drop-zone" class="drop-zone">
+        </div>
+
+        <button onclick="checkAnswer()">Cek Hasil</button>
+
+        <div id="feedback"></div>
+    </div>
+
+    <script>
+        // JavaScript untuk Logika Aplikasi
+        const correctWords = ["I", "am", "going", "to", "the", "market"];
+        let shuffledWords = [...correctWords]; // Salin array untuk diacak
+
+        // Fungsi untuk mengacak array (Fisher-Yates Shuffle)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // Fungsi untuk membuat elemen kata yang bisa di-drag
+        function createDraggableWords() {
+            shuffle(shuffledWords); // Acak kata
+            const wordListContainer = document.getElementById('word-list');
+            wordListContainer.innerHTML = ''; // Kosongkan container
+
+            shuffledWords.forEach(wordText => {
+                const wordElement = document.createElement('div');
+                wordElement.className = 'word';
+                wordElement.textContent = wordText;
+                wordElement.setAttribute('draggable', true);
+                wordElement.id = 'word-' + wordText; // Beri ID unik
+                
+                // Event Listener untuk Drag Start
+                wordElement.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', e.target.textContent);
+                    e.target.classList.add('dragging');
+                    // Menyimpan ID elemen yang di-drag agar bisa dihapus dari word-list
+                    e.dataTransfer.setData('text/html', e.target.id); 
+                });
+
+                 // Event Listener untuk Drag End (untuk menghapus visual dari word-list)
+                wordElement.addEventListener('dragend', (e) => {
+                    e.target.classList.remove('dragging');
+                });
+
+                wordListContainer.appendChild(wordElement);
+            });
+        }
+
+        // --- Logika Drag and Drop ---
+
+        const dropZone = document.getElementById('drop-zone');
+        const wordListContainer = document.getElementById('word-list');
+
+        // Dragover: Mencegah perilaku default (yang tidak mengizinkan drop)
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault(); 
+            dropZone.style.backgroundColor = 'rgba(173, 255, 47, 0.5)'; // Efek hover
+        });
+
+        dropZone.addEventListener('dragleave', (e) => {
+            dropZone.style.backgroundColor = '#E0FFE0'; // Hilangkan efek hover
+        });
+
+        // Drop: Menangani pemindahan kata
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.backgroundColor = '#E0FFE0'; // Hilangkan efek hover
+
+            const wordText = e.dataTransfer.getData('text/plain');
+            const originalId = e.dataTransfer.getData('text/html'); // ID dari elemen yang di-drag
+            
+            // Cek jika elemen dengan ID itu masih ada di word-list (untuk menghindari drop ganda dari luar)
+            const originalElement = document.getElementById(originalId);
+            if (originalElement && originalElement.parentNode === wordListContainer) {
+                
+                // 1. Buat elemen baru untuk diletakkan di Drop Zone
+                const newWordElement = document.createElement('div');
+                newWordElement.className = 'word';
+                newWordElement.textContent = wordText;
+                newWordElement.setAttribute('data-original-id', originalId); // Simpan ID aslinya
+                newWordElement.setAttribute('draggable', true); // Agar bisa di-drag keluar lagi
+
+                // Tambahkan event listener untuk dragstart pada kata di drop-zone (untuk mengembalikannya)
+                newWordElement.addEventListener('dragstart', (dragOutEvent) => {
+                    // Simpan ID elemen yang di-drag keluar
+                    dragOutEvent.dataTransfer.setData('text/plain', dragOutEvent.target.textContent);
+                    dragOutEvent.dataTransfer.setData('text/html', dragOutEvent.target.getAttribute('data-original-id'));
+                });
+
+                // Tambahkan elemen baru ke drop zone
+                dropZone.appendChild(newWordElement);
+
+                // 2. Hapus elemen asli dari word-list (memenuhi poin 7)
+                originalElement.remove();
+            }
+        });
+
+
+        // Drop listener untuk word-list (untuk mengembalikan kata)
+        wordListContainer.addEventListener('dragover', (e) => {
+            e.preventDefault(); 
+            wordListContainer.style.backgroundColor = 'rgba(255, 255, 255, 0.1)'; 
+        });
+
+        wordListContainer.addEventListener('dragleave', (e) => {
+            wordListContainer.style.backgroundColor = 'transparent';
+        });
+
+        wordListContainer.addEventListener('drop', (e) => {
+            e.preventDefault();
+            wordListContainer.style.backgroundColor = 'transparent';
+
+            const wordText = e.dataTransfer.getData('text/plain');
+            const originalId = e.dataTransfer.getData('text/html');
+            
+            // Cek jika elemen dengan ID itu belum ada di word-list
+            if (!document.getElementById(originalId)) {
+                
+                // 1. Hapus elemen dari drop-zone
+                const draggedElementInDropZone = e.target;
+                if(draggedElementInDropZone.className.includes('word') && draggedElementInDropZone.parentNode === dropZone){
+                     draggedElementInDropZone.remove();
+                } else {
+                    // Jika drop tidak tepat pada kata, cari kata yang didrop di dropZone
+                    const wordsInDropZone = Array.from(dropZone.children);
+                    const wordToReplace = wordsInDropZone.find(w => w.getAttribute('data-original-id') === originalId);
+                    if(wordToReplace) wordToReplace.remove();
+                }
+
+                // 2. Buat kembali elemen di word-list (agar bisa di-drag lagi)
+                const newWordElement = document.createElement('div');
+                newWordElement.className = 'word';
+                newWordElement.textContent = wordText;
+                newWordElement.setAttribute('draggable', true);
+                newWordElement.id = originalId; // Gunakan ID aslinya
+
+                // Event listener untuk Drag Start (agar bisa di-drag ke drop zone lagi)
+                newWordElement.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', e.target.textContent);
+                    e.target.classList.add('dragging');
+                    e.dataTransfer.setData('text/html', e.target.id);
+                });
+                newWordElement.addEventListener('dragend', (e) => {
+                    e.target.classList.remove('dragging');
+                });
+
+                // Tambahkan elemen baru ke word-list
+                wordListContainer.appendChild(newWordElement);
+            }
+        });
+
+
+        // --- Logika Pengecekan Jawaban ---
+
+        function checkAnswer() {
+            const placedWords = Array.from(dropZone.children);
+            const studentAnswer = placedWords.map(element => element.textContent);
+            const feedbackElement = document.getElementById('feedback');
+
+            // Cek urutan kata
+            if (studentAnswer.length !== correctWords.length) {
+                feedbackElement.style.color = '#FF4500';
+                feedbackElement.textContent = "Maaf jawaban Anda salah. Ulangi lagi (Jumlah kata belum lengkap)";
+                return;
+            }
+
+            const isCorrect = studentAnswer.every((word, index) => word === correctWords[index]);
+
+            if (isCorrect) {
+                feedbackElement.style.color = '#ADFF2F'; /* Hijau Terang */
+                feedbackElement.textContent = "🥳 Hebat. Jawaban anda benar!";
+            } else {
+                feedbackElement.style.color = '#FF4500'; /* Merah Orange */
+                feedbackElement.textContent = "Maaf jawaban Anda salah. Ulangi lagi";
+            }
+        }
+
+        // Inisialisasi: Panggil fungsi untuk mengisi kata saat halaman dimuat
+        window.onload = createDraggableWords;
+
+    </script>
+
+</body>
+</html>
